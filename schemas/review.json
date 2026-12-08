@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "verdict": { "type": "string", "enum": ["approve", "changes"] },
+    "summary_markdown": { "type": "string", "description": "Does the PR do what the issue asks, and how do you know. A few sentences." },
+    "must_fix": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": { "type": "string" },
+          "line": { "type": "integer" },
+          "problem": { "type": "string", "description": "What is wrong and what would make it right." }
+        },
+        "required": ["file", "problem"]
+      }
+    },
+    "suggestions": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["verdict", "summary_markdown", "must_fix"]
+}

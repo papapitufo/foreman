@@ -1,0 +1,36 @@
+name: foreman setup
+description: Locate foreman's scripts and prompts, load the repo's .github/foreman.yml, and install toolchains.
+inputs:
+  toolchain:
+    description: Install the Java/Node versions the repo's config asks for.
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - id: cfg
+      shell: bash
+      run: |
+        set -euo pipefail
+        home="$(cd "${{ github.action_path }}/.." && pwd)"
+        echo "FOREMAN_HOME=$home" >> "$GITHUB_ENV"
+        src=.github/foreman.yml
+        if [ ! -f "$src" ]; then echo "::error::$src is missing in this repo"; exit 1; fi
+        # Freeze the config from the default branch now, before any PR branch is checked out,
+        # so an agent's branch can never change its own verify commands or permissions.
+        cp "$src" "$RUNNER_TEMP/foreman.yml"
+        echo "FOREMAN_CONFIG=$RUNNER_TEMP/foreman.yml" >> "$GITHUB_ENV"
+        echo "java=$(yq '.setup.java // ""' "$src")" >> "$GITHUB_OUTPUT"
+        echo "node=$(yq '.setup.node // ""' "$src")" >> "$GITHUB_OUTPUT"
+        echo "java_cache=$(yq '.setup.java_cache // ""' "$src")" >> "$GITHUB_OUTPUT"
+
+    - if: inputs.toolchain == 'true' && steps.cfg.outputs.java != ''
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: ${{ steps.cfg.outputs.java }}
+        cache: ${{ steps.cfg.outputs.java_cache }}
+
+    - if: inputs.toolchain == 'true' && steps.cfg.outputs.node != ''
+      uses: actions/setup-node@v5
+      with:
+        node-version: ${{ steps.cfg.outputs.node }}

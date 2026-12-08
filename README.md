@@ -1,0 +1,70 @@
+# foreman
+
+GitHub issues in, reviewed pull requests out. Runs on GitHub Actions with Claude Code.
+
+```
+issue opened ─► triage ──unclear──► needs-info ── author answers, or /proceed ──┐
+                  │                                                             │
+                  ▼ clear ◄─────────────────────────────────────────────────────┘
+                plan (posted on the issue; size L waits for /approve)
+                  │
+                  ▼
+                implement ─► PR on foreman/issue-N
+                  │
+                  ▼
+                review ──changes──► fix ──► review   (max_fix_rounds, then needs-human)
+                  │
+                  ▼ approved
+        auto-merge label + allowed by config + checks green?  ── yes ─► merge
+                  │ no
+                  ▼
+             review request + @mention to you
+```
+
+## How it works
+
+- **GitHub is the state.** A ticket's stage is a label (`foreman:*`, `needs-info`, `needs-human`). Change a label by hand to steer it.
+- **Each stage is its own Actions run**, started with `workflow_dispatch`, so the Actions tab reads like the ticket's history.
+- **Claude decides, scripts act.** Claude returns structured JSON (see `schemas/`). `scripts/post.sh` does every
+  GitHub write: labels, comments, commits, PRs, merges. Claude never pushes, merges, or edits labels itself.
+- **Checks are run by foreman, not trusted from the agent.** `scripts/verify.sh` runs the repo's `verify` list on the
+  branch. A red check blocks approval no matter what the reviewer says.
+- **The reviewer is a fresh session** that never saw the implementer's reasoning.
+- **Only allowed authors count.** Issues and comments from anyone else are ignored (matters on public repos).
+- **Config is read from the default branch** before any PR branch is checked out, so a PR can't change its own checks.
+
+## Commands (comment on the issue or PR)
+
+| Command | Where | Does |
+|---|---|---|
+| `/foreman` | issue | start (or restart) from triage |
+| `/proceed [notes]` | issue | skip the questions; plan with what's there |
+| `/approve [notes]` | issue | build a plan that is waiting for approval |
+| `/auto-merge` | issue or PR | merge without asking once approved (if the repo allows it) |
+| `/fix <what>` | PR | send the PR back to the implementer with your instructions |
+| `/review` | PR | run the reviewer again |
+| `/stop` | either | foreman leaves it alone |
+
+Adding the `foreman` label to an existing issue also starts it. Answering foreman's questions (comment or issue edit)
+re-runs triage.
+
+## Add a repo
+
+1. `scripts/bootstrap.sh owner/repo`: labels, and lets Actions open PRs.
+2. Secret: `claude setup-token`, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R owner/repo`.
+3. Copy `templates/caller.yml` to `.github/workflows/foreman.yml`, and write `.github/foreman.yml`
+   (see `templates/foreman.example.yml`).
+
+## Layout
+
+```
+.github/workflows/pipeline.yml   reusable workflow: route events, run one stage
+setup/action.yml                 finds foreman's files, freezes the repo config, installs toolchains
+scripts/route.sh                 event -> which stage to dispatch (no model)
+scripts/prep.sh                  per stage: checks, branch checkout, prompt + Claude args
+scripts/post.sh                  per stage: act on Claude's result, dispatch the next stage
+scripts/verify.sh                run the repo's checks, write a Markdown summary
+prompts/*.md                     what each agent is told
+schemas/*.json                   what each agent must return
+gradle/exclude-tests.gradle      lets a repo skip tests that need production env
+```

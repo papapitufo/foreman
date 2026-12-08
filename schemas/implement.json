@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "pr_title": { "type": "string", "description": "Under 70 characters, imperative." },
+    "pr_body_markdown": { "type": "string", "description": "What changed and why, how it was tested, anything the reviewer should look at closely." },
+    "summary": { "type": "string", "description": "One or two sentences. If you made no changes, say why." },
+    "tests_added": { "type": "boolean" }
+  },
+  "required": ["pr_title", "pr_body_markdown", "summary", "tests_added"]
+}

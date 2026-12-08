@@ -1,0 +1,7 @@
+// Foreman: skip tests listed in FOREMAN_EXCLUDE_TESTS (comma-separated patterns), e.g. ones that need production env.
+gradle.allprojects { p ->
+  p.tasks.withType(Test).configureEach { t ->
+    def pats = (System.getenv('FOREMAN_EXCLUDE_TESTS') ?: '').split(',')*.trim().findAll { it }
+    if (pats) t.filter { f -> pats.each { f.excludeTestsMatching it } }
+  }
+}

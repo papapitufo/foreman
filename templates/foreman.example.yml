@@ -1,0 +1,33 @@
+# .github/foreman.yml: per-repo settings for foreman. Read from the default branch only.
+
+allowed_authors: [papapitufo]      # foreman ignores issues and comments from anyone else
+notify: [papapitufo]               # who gets @mentioned / review-requested when a PR is ready or stuck
+intake: new                        # new = every new issue from an allowed author; label = only issues labelled "foreman"
+
+base_branch: main                  # where PRs go
+branch_rules:                      # first matching issue label wins
+  - { label: hotfix, base: main }
+
+auto_merge_allowed: false          # hard veto: even with the auto-merge label, foreman only notifies
+plan_approval_sizes: [L]           # plans of these sizes wait for /approve before any code is written
+max_fix_rounds: 3                  # review -> fix loops before a person takes over
+
+models:
+  triage: claude-sonnet-5-5
+  plan: claude-opus-5-5
+  implement: claude-opus-5-5
+  review: claude-opus-5-5
+
+setup: { node: '24' }              # also: java: '17', java_cache: gradle
+
+allow_commands:                    # what the implementer may run without review (Claude Code permission patterns)
+  - "npm test:*"
+
+verify:                            # foreman runs these itself; red checks block approval
+  - name: tests
+    run: npm ci && npm test
+    paths: [src/]                  # optional: only run when the change touches these prefixes
+    env: {}                        # optional
+
+notes: |                           # anything an engineer new to the repo should know
+  ...

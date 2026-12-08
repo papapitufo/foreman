@@ -1,0 +1,81 @@
+# Foreman pipeline: called by .github/workflows/foreman.yml in each app repo.
+#
+# Two kinds of run:
+#   route  - a GitHub event (issue opened, comment, label). Decides which stage should run next
+#            and dispatches it. Never runs Claude.
+#   stage  - a workflow_dispatch with inputs.stage set. Runs one stage (triage, plan, implement,
+#            review, fix, finalize), then dispatches the next one.
+#
+# Every Claude run is therefore its own workflow_dispatch run, named after its stage, so the
+# Actions tab reads like the ticket's history.
+name: foreman pipeline
+
+on:
+  workflow_call:
+    inputs:
+      stage:  { type: string, default: '' }
+      number: { type: string, default: '' }
+      round:  { type: string, default: '0' }
+      note:   { type: string, default: '' }
+
+jobs:
+  route:
+    if: inputs.stage == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github
+      - uses: papapitufo/foreman/setup@main
+      - run: bash "$FOREMAN_HOME/scripts/route.sh"
+
+  stage:
+    if: inputs.stage != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency:
+      group: foreman-${{ github.repository }}-${{ inputs.number }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STAGE: ${{ inputs.stage }}
+      NUMBER: ${{ inputs.number }}
+      ROUND: ${{ inputs.round }}
+      NOTE: ${{ inputs.note }}
+      # Build tools that pull private packages (e.g. Gradle + GitHub Packages) read these.
+      GITHUB_USERNAME: ${{ github.repository_owner }}
+      PACKAGES_TOKEN: ${{ secrets.GPR_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: papapitufo/foreman/setup@main
+        with:
+          toolchain: ${{ contains(fromJSON('["implement","review","fix"]'), inputs.stage) }}
+
+      - id: prep
+        run: bash "$FOREMAN_HOME/scripts/prep.sh"
+
+      - id: claude
+        if: steps.prep.outputs.run_claude == 'true'
+        uses: anthropics/claude-code-action@v1
+        env:
+          GITHUB_TOKEN: ${{ env.PACKAGES_TOKEN }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.prep.outputs.prompt }}
+          claude_args: ${{ steps.prep.outputs.claude_args }}
+
+      - id: post
+        if: steps.prep.outputs.run_claude != 'skip'
+        run: bash "$FOREMAN_HOME/scripts/post.sh"
+        env:
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+
+      - if: failure()
+        run: bash "$FOREMAN_HOME/scripts/on-failure.sh"

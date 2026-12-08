@@ -1,0 +1,7 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string", "description": "What you changed for each must-fix item, briefly. If you made no changes, say why." }
+  },
+  "required": ["summary"]
+}

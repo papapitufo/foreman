@@ -1,0 +1,14 @@
+{
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "enum": ["bug", "feature", "chore", "docs", "investigation", "question"] },
+    "code_change": { "type": "boolean", "description": "True when the outcome is a change to this repo. Investigations, research and questions are false." },
+    "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
+    "priority_reason": { "type": "string", "description": "One sentence." },
+    "clear": { "type": "boolean", "description": "True when an engineer new to the ticket could build the right thing without asking anything." },
+    "questions": { "type": "array", "items": { "type": "string" }, "description": "Specific questions for the author. Empty when clear." },
+    "size": { "type": "string", "enum": ["S", "M", "L"] },
+    "summary": { "type": "string", "description": "Two or three sentences: what is asked and where in the code it lands." }
+  },
+  "required": ["kind", "code_change", "priority", "priority_reason", "clear", "questions", "size", "summary"]
+}

@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "plan_markdown": { "type": "string", "description": "The full plan in Markdown, with the sections the prompt asks for." },
+    "size": { "type": "string", "enum": ["S", "M", "L"] }
+  },
+  "required": ["plan_markdown", "size"]
+}
