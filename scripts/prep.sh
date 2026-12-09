@@ -85,12 +85,30 @@ case "$STAGE" in
       tools="$READONLY,Edit,Write,$(allowed_commands)"; deny="NotebookEdit,Bash(git push:*),Bash(git commit:*)"; m="$(model review claude-opus-5-5)"; turns=120
     else
       set_state "$NUMBER" foreman:building
-      review="$(latest_marked "$NUMBER" review)"
       add "## What to fix" ""
-      [ -n "$review" ] && add "Latest review:" "" "$review" ""
-      [ -n "$NOTE" ] && add "Instructions from a person (these take priority): $NOTE" ""
+      # Bring the branch up to date with its base first, so conflicts get fixed here too.
+      if ! git merge-base --is-ancestor "origin/$base" HEAD; then
+        if git "${GIT_BOT[@]}" merge -q --no-edit "origin/$base" >/dev/null 2>&1; then
+          add "Foreman merged the latest \`$base\` into this branch first (no conflicts)." ""
+        else
+          conflicts="$(git diff --name-only --diff-filter=U)"
+          [ -n "$conflicts" ] || { needs_human "$NUMBER" "merging \`$base\` into this branch failed. See the [run]($RUN_URL)."; skip "merge failed"; }
+          echo "CONFLICTS=$(paste -sd' ' - <<<"$conflicts")" >> "$GITHUB_ENV"
+          add "### Merge conflicts (fix these first)" "" \
+            "Foreman merged the latest \`$base\` into this branch and these files conflict:" "" \
+            "$(sed 's/^/- `/; s/$/`/' <<<"$conflicts")" "" \
+            "Resolve every conflict so that both sides' changes survive: \`$base\`'s changes are already merged work, and this PR's change still has to do what its issue asks. Remove all conflict markers. Use \`git diff origin/$base...origin/$br\` to see what this PR changed and \`git log origin/$br..origin/$base\` for what landed on \`$base\`. Then run the checks." ""
+        fi
+      fi
+      if [ "$NOTE" = "$CONFLICT_NOTE" ]; then
+        add "This run is only about bringing the branch up to date with \`$base\`. Change nothing beyond what the merge needs."
+      else
+        review="$(latest_marked "$NUMBER" review)"
+        [ -n "$review" ] && add "Latest review:" "" "$review" ""
+        [ -n "$NOTE" ] && add "Instructions from a person (these take priority): $NOTE" ""
+      fi
       tools="Read,Glob,Grep,Edit,Write,MultiEdit,Bash(git diff:*),Bash(git status),Bash(git log:*),$(allowed_commands)"
-      deny="Bash(git push:*),Bash(git commit:*),Bash(gh pr merge:*)"
+      deny="Bash(git push:*),Bash(git commit:*),Bash(git merge:*),Bash(git reset:*),Bash(git checkout:*),Bash(git restore:*),Bash(gh pr merge:*)"
       m="$(model implement claude-opus-5-5)"; turns=200
     fi ;;
 

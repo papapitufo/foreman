@@ -32,6 +32,10 @@ issue opened ─► triage ──unclear──► needs-info ── author answe
 - **The reviewer is a fresh session** that never saw the implementer's reasoning.
 - **Only allowed authors count.** Issues and comments from anyone else are ignored (matters on public repos).
 - **Config is read from the default branch** before any PR branch is checked out, so a PR can't change its own checks.
+- **Conflicts are fixed, not left.** When a PR merges, every other open foreman PR that now conflicts is sent to
+  the fixer. The fixer merges the base in, resolves the conflicts, and the PR goes through review again. A
+  PR approved after its base moved gets the same treatment before you're asked to merge it. If conflict markers
+  are still there afterwards, nothing is pushed and the PR is marked `needs-human`.
 
 ## Commands (comment on the issue or PR)
 
@@ -42,6 +46,7 @@ issue opened ─► triage ──unclear──► needs-info ── author answe
 | `/approve [notes]` | issue | build a plan that is waiting for approval |
 | `/auto-merge` | issue or PR | merge without asking once approved (if the repo allows it) |
 | `/fix <what>` | PR | send the PR back to the implementer with your instructions |
+| `/foreman`, or the `foreman` label | PR | pick the PR back up: if it conflicts with its base, merge the base in and resolve the conflicts, then review again; otherwise review again |
 | `/review` | PR | run the reviewer again |
 | `/stop` | either | foreman leaves it alone |
 

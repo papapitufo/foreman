@@ -28,6 +28,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          # Config always comes from the default branch, never from a PR's copy.
+          ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github
       - uses: papapitufo/foreman/setup@main
       - run: bash "$FOREMAN_HOME/scripts/route.sh"

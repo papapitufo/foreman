@@ -13,12 +13,25 @@ fi
 author_of() { gh issue view "$1" -R "$REPO" --json author -q .author.login; }
 
 # commit_and_push <message>: returns 1 when there was nothing to commit.
+# A merge foreman started in prep (to pull in the base) counts as something to push.
 commit_and_push() {
   git add -A
-  git diff --cached --quiet && return 1
-  git -c user.name="foreman[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-    commit -q -m "$1"
+  if ! git diff --cached --quiet || [ -f "$(git rev-parse --git-dir)/MERGE_HEAD" ]; then
+    git "${GIT_BOT[@]}" commit -q --no-edit -m "$1"
+  fi
+  if git rev-parse -q --verify "origin/$BRANCH" >/dev/null; then
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$BRANCH")" ] && return 1
+  fi
   git push -q origin "HEAD:$BRANCH"
+}
+
+# Conflict markers left in any file that conflicted?
+markers_left() {
+  local f
+  for f in ${CONFLICTS:-}; do
+    [ -f "$f" ] && grep -qE '^(<<<<<<<|>>>>>>>)( |$)' "$f" && echo "$f"
+  done
+  return 0
 }
 
 case "$STAGE" in
@@ -101,7 +114,14 @@ case "$STAGE" in
     fi ;;
 
   fix)
-    if ! commit_and_push "Address review (round $ROUND): $(r .summary | head -c 60)"; then
+    left="$(markers_left)"
+    if [ -n "$left" ]; then
+      needs_human "$NUMBER" "foreman couldn't resolve the merge conflicts; markers are still in: $(echo $left). Nothing was pushed."
+      exit 0
+    fi
+    msg="Address review (round $ROUND): $(r .summary | head -c 60)"
+    [ "$NOTE" = "$CONFLICT_NOTE" ] && msg="Merge $BASE and resolve conflicts"
+    if ! commit_and_push "$msg"; then
       needs_human "$NUMBER" "the fixer made no changes. Its note: $(r .summary)"
       exit 0
     fi
@@ -111,6 +131,11 @@ case "$STAGE" in
   finalize)
     pr="$NUMBER"
     has_label "$pr" foreman:approved || { echo "PR #$pr is not approved"; exit 0; }
+    if [ "$(pr_mergeable "$pr")" = CONFLICTING ]; then
+      printf 'Approved, but it conflicts with its base. Foreman will merge the base in and resolve the conflicts, then review again.' | comment "$pr" ack
+      dispatch fix "$pr" 0 "$CONFLICT_NOTE"
+      exit 0
+    fi
     br="$(gh pr view "$pr" -R "$REPO" --json headRefName -q .headRefName)"; issue="${br#foreman/issue-}"
     last_review="$(latest_marked "$pr" review)"
     wants_auto=false
@@ -120,6 +145,8 @@ case "$STAGE" in
       gh pr merge "$pr" -R "$REPO" --squash --delete-branch
       set_state "$pr" foreman:merged; set_state "$issue" foreman:merged
       printf 'Merged #%s on its own, as the ticket asked.' "$pr" | comment "$issue" ack
+      # A merge made with the Actions token fires no events, so check the other PRs here.
+      sweep_conflicts "$pr"
     else
       why=""
       $wants_auto && [ "$allowed" != true ] && why=" (auto-merge was asked for, but this repo's config doesn't allow it)"

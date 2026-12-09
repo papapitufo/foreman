@@ -9,6 +9,23 @@ j() { jq -r "$1 // empty" "$E"; }
 
 if [ "$(j .sender.type)" = "Bot" ]; then echo "ignoring bot event"; exit 0; fi
 
+if [ "$ev" = pull_request ]; then
+  pr="$(j .pull_request.number)"; sender="$(j .sender.login)"
+  [ "$(j .pull_request.head.repo.full_name)" = "$REPO" ] || { echo "PR from a fork"; exit 0; }
+  case "$(j .pull_request.head.ref)" in foreman/issue-*) ;; *) echo "not a foreman PR"; exit 0 ;; esac
+  case "$(j .action)" in
+    labeled)
+      # Re-adding "foreman" to a PR picks it back up: resolve conflicts, or review again.
+      [ "$(j .label.name)" = foreman ] && is_allowed "$sender" && sync_or_review "$pr" || echo "label ignored" ;;
+    closed)
+      if [ "$(j .pull_request.merged)" = true ]; then
+        set_state "$pr" foreman:merged
+        sweep_conflicts "$pr"
+      fi ;;
+  esac
+  exit 0
+fi
+
 num="$(j .issue.number)"
 author="$(j .issue.user.login)"
 is_pr=false; [ -n "$(j .issue.pull_request.url)" ] && is_pr=true
@@ -44,7 +61,7 @@ case "$ev" in
     cmd="$(printf '%s' "$first" | awk '{print $1}')"
     rest="$(printf '%s\n' "$body" | sed '1s/^[^ ]*[ ]*//')"
     case "$cmd" in
-      /foreman)    dispatch triage "$num" ;;
+      /foreman)    if $is_pr; then sync_or_review "$num"; else dispatch triage "$num"; fi ;;
       /proceed)    $is_pr || dispatch plan "$num" 0 "The author chose to proceed without more detail. ${rest}" ;;
       /approve)    $is_pr || { has foreman:awaiting-approval && dispatch implement "$num" 0 "$rest" || echo "nothing awaiting approval"; } ;;
       /auto-merge) add_label "$num" auto-merge; printf 'Will merge on its own once the reviewer approves.' | comment "$num" ack ;;
