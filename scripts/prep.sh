@@ -100,6 +100,7 @@ esac
 tools="${tools%,}"
 schema="$(jq -c . "$FOREMAN_HOME/schemas/$STAGE.json")"
 { cat "$FOREMAN_HOME/prompts/$STAGE.md"; echo; cat "$ctx"; } | set_output prompt
-printf -- "--model %s --max-turns %s --allowedTools \"%s\" --disallowedTools \"%s\" --json-schema '%s'" \
+# allowed_bots turns off the action's default auto permission mode; turn it back on.
+printf -- "--permission-mode auto --model %s --max-turns %s --allowedTools \"%s\" --disallowedTools \"%s\" --json-schema '%s'" \
   "$m" "$turns" "$tools" "$deny" "$schema" | set_output claude_args
 echo "run_claude=true" >> "$GITHUB_OUTPUT"
