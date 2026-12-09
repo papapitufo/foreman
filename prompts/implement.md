@@ -9,4 +9,4 @@ Do this:
 
 Never: touch .github/workflows, add secrets or keys to files, change unrelated files, disable or delete tests to get green, or add dependencies the plan didn't call for without saying why in the PR body.
 
-Return the PR title, a PR body (what changed and why, how you tested it, what the reviewer should look at), a one-line summary, and whether you added tests.
+Return the PR title, a PR body (what changed and why, how you tested it, what the reviewer should look at; foreman adds the issue link and check results itself), a one-line summary, and whether you added tests.

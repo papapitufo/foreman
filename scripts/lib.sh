@@ -6,7 +6,7 @@ RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
 DEFAULT_BRANCH="$(gh repo view "$REPO" --json defaultBranchRef -q .defaultBranchRef.name)"
 
 # Every label foreman uses to mark where a ticket is. A ticket carries at most one.
-STATE_LABELS="foreman:triaging needs-info foreman:not-code foreman:planned foreman:awaiting-approval foreman:building foreman:pr-open foreman:in-review foreman:changes-requested foreman:approved foreman:merged needs-human foreman:stopped"
+STATE_LABELS="foreman:triaging foreman:planning needs-info foreman:not-code foreman:planned foreman:awaiting-approval foreman:building foreman:pr-open foreman:in-review foreman:changes-requested foreman:approved foreman:merged needs-human foreman:stopped"
 
 cfg()      { yq "$1" "$FOREMAN_CONFIG"; }
 cfg_list() { yq "($1 // []) | .[]" "$FOREMAN_CONFIG"; }

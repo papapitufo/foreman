@@ -7,6 +7,7 @@ repo="$1"
 label() { gh label create "$1" -R "$repo" --color "$2" --description "$3" --force >/dev/null; echo "label $1"; }
 label foreman                   5319e7 "Hand this issue to foreman"
 label foreman:triaging          c5def5 "foreman: reading the ticket"
+label foreman:planning          c5def5 "foreman: writing the plan"
 label needs-info                d93f0b "foreman: waiting on the author"
 label foreman:not-code          cfd3d7 "foreman: not a code change, left for a person"
 label foreman:planned           c5def5 "foreman: plan posted"

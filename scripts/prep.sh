@@ -38,6 +38,7 @@ case "$STAGE" in
     tools="$READONLY"; deny="$NO_EDIT"; m="$(model triage claude-sonnet-5-5)"; turns=40 ;;
 
   plan)
+    set_state "$NUMBER" foreman:planning
     issue_block "$NUMBER"; repo_notes
     add "Base branch for this work: $(base_branch_for "$NUMBER")"
     [ -n "$NOTE" ] && add "" "Note from the author: $NOTE"
@@ -79,7 +80,9 @@ case "$STAGE" in
       echo "VERIFY=$v" >> "$GITHUB_ENV"
       add "## Checks foreman just ran on this branch (result: $v)" "" "$(cat "$RUNNER_TEMP/verify.md")" ""
       add "This is review round $ROUND. After round $(cfg '.max_fix_rounds // 3') a person takes over."
-      tools="$READONLY,$(allowed_commands)"; deny="$NO_EDIT"; m="$(model review claude-opus-5-5)"; turns=120
+      # Edits are allowed so the reviewer can break code on purpose to see whether a test catches it.
+      # The review stage never commits or pushes, so they are thrown away with the runner.
+      tools="$READONLY,Edit,Write,$(allowed_commands)"; deny="NotebookEdit,Bash(git push:*),Bash(git commit:*)"; m="$(model review claude-opus-5-5)"; turns=120
     else
       set_state "$NUMBER" foreman:building
       review="$(latest_marked "$NUMBER" review)"

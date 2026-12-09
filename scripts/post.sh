@@ -49,7 +49,7 @@ case "$STAGE" in
 
   plan)
     size="$(r .size)"
-    { echo "## Plan"; echo; r .plan_markdown; echo; echo "**Size:** $size"; } | comment "$NUMBER" plan
+    { echo "**Foreman plan**"; echo; r .plan_markdown; echo; echo "**Size:** $size"; } | comment "$NUMBER" plan
     if cfg_list '.plan_approval_sizes' | grep -qxF "$size"; then
       set_state "$NUMBER" foreman:awaiting-approval
       printf '@%s this is a size %s change, so foreman waits for you. Comment `/approve` (optionally with notes) to build it, or reply with changes to the plan.' \
@@ -67,7 +67,9 @@ case "$STAGE" in
     fi
     v="$(bash "$FOREMAN_HOME/scripts/verify.sh" "$BASE")"
     body="$RUNNER_TEMP/pr.md"
-    { r .pr_body_markdown; echo; echo "Closes #$NUMBER"; echo; echo "---"; cat "$RUNNER_TEMP/verify.md"
+    { r .pr_body_markdown | sed '/^🤖 Generated with/d'
+      r .pr_body_markdown | grep -qiE "(close[sd]?|fix(e[sd])?|resolve[sd]?) #$NUMBER\b" || { echo; echo "Closes #$NUMBER"; }
+      echo; echo "---"; cat "$RUNNER_TEMP/verify.md"
       echo; echo "<sub>Opened by foreman. A separate reviewer runs next. Comment \`/fix <what>\` on this PR to send it back yourself.</sub>"
     } > "$body"
     pr_url="$(gh pr create -R "$REPO" --base "$BASE" --head "$BRANCH" --title "$title" --body-file "$body")"
