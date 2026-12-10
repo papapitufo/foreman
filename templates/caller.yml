@@ -1,5 +1,6 @@
 # Foreman: issue -> triage -> plan -> PR -> review -> merge/notify.
 # The logic lives in papapitufo/foreman; this repo's settings are in .github/foreman.yml.
+# Keep this file's name: foreman dispatches its own stages to foreman.yml.
 name: foreman
 run-name: "foreman · ${{ inputs.stage || github.event_name }} #${{ inputs.number || github.event.issue.number || github.event.pull_request.number }}"
 
@@ -36,7 +37,7 @@ permissions:
 
 jobs:
   foreman:
-    uses: papapitufo/foreman/.github/workflows/pipeline.yml@main
+    uses: papapitufo/foreman/.github/workflows/pipeline.yml@v1
     with:
       stage: ${{ inputs.stage || '' }}
       number: ${{ inputs.number || '' }}

@@ -55,16 +55,40 @@ re-runs triage.
 
 ## Add a repo
 
-1. `scripts/bootstrap.sh owner/repo`: labels, and lets Actions open PRs.
-2. Secret: `claude setup-token`, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R owner/repo`.
-3. Copy `templates/caller.yml` to `.github/workflows/foreman.yml`, and write `.github/foreman.yml`
-   (see `templates/foreman.example.yml`).
+You need admin on the repo, and the repo's Actions must run on GitHub-hosted `ubuntu-latest` (foreman uses its `yq`).
+
+1. `scripts/bootstrap.sh owner/repo`: creates the labels and lets Actions open PRs.
+2. A Claude credential as a repo secret, one of:
+   - `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`: runs on your Claude plan and shares its usage limits.
+   - `ANTHROPIC_API_KEY`: billed per use through the API.
+3. Copy `templates/caller.yml` to `.github/workflows/foreman.yml` (keep that file name).
+4. Write `.github/foreman.yml` on the default branch, starting from `templates/foreman.example.yml`.
+   Put your GitHub username in `allowed_authors` and `notify`. Fill in `verify` with the commands that prove a
+   change works: foreman trusts these, not the agent's word.
+5. Open an issue.
+
+Private packages: if the build pulls from GitHub Packages in another repo, add a `GPR_TOKEN` secret (a classic
+token with `read:packages`). Build steps see it as `GITHUB_TOKEN`.
+
+### Versions
+
+The template pins `@v1`. `v1` moves to each compatible release; breaking changes get `v2`. To pin exactly, use a
+release tag like `@v1.0.0` or a commit SHA. `@main` gets every change as soon as it is pushed.
+
+### Before you turn it on
+
+- **It writes code and pushes branches in your repo.** It never pushes to your base branch and only merges when the
+  ticket asks and your config allows it, but read its PRs like any other contributor's.
+- **On a public repo, keep `allowed_authors` tight.** Anyone else's issues and comments are ignored. Issue text is
+  still untrusted input to the agent, so only list people you trust.
+- **Cost:** every stage is a Claude Code session plus an Actions job. Private repos use your Actions minutes;
+  builds in `verify` count too.
 
 ## Layout
 
 ```
 .github/workflows/pipeline.yml   reusable workflow: route events, run one stage
-setup/action.yml                 finds foreman's files, freezes the repo config, installs toolchains
+scripts/setup.sh                 freezes the repo config, reads which toolchains it wants
 scripts/route.sh                 event -> which stage to dispatch (no model)
 scripts/prep.sh                  per stage: checks, branch checkout, prompt + Claude args
 scripts/post.sh                  per stage: act on Claude's result, dispatch the next stage
@@ -73,3 +97,7 @@ prompts/*.md                     what each agent is told
 schemas/*.json                   what each agent must return
 gradle/exclude-tests.gradle      lets a repo skip tests that need production env
 ```
+
+## License
+
+MIT. See `LICENSE`.

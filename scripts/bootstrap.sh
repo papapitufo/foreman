@@ -27,13 +27,21 @@ label P2 fbca04 "Normal feature work, minor bugs"
 label P3 c2e0c6 "Polish, someday"
 
 # Let GITHUB_TOKEN open PRs (keeps the repo's default token permission as it is).
-cur="$(gh api "repos/$repo/actions/permissions/workflow" -q .default_workflow_permissions)"
-gh api -X PUT "repos/$repo/actions/permissions/workflow" \
-  -f default_workflow_permissions="$cur" -F can_approve_pull_request_reviews=true >/dev/null
-echo "actions may open PRs"
-
-if gh secret list -R "$repo" 2>/dev/null | grep -q CLAUDE_CODE_OAUTH_TOKEN; then
-  echo "CLAUDE_CODE_OAUTH_TOKEN is set"
+# Needs admin on the repo; an organization can also lock this setting.
+cur="$(gh api "repos/$repo/actions/permissions/workflow" -q .default_workflow_permissions 2>/dev/null || true)"
+if [ -n "$cur" ] && gh api -X PUT "repos/$repo/actions/permissions/workflow" \
+     -f default_workflow_permissions="$cur" -F can_approve_pull_request_reviews=true >/dev/null 2>&1; then
+  echo "actions may open PRs"
 else
-  echo "MISSING: run 'claude setup-token', then: gh secret set CLAUDE_CODE_OAUTH_TOKEN -R $repo"
+  echo "COULD NOT allow Actions to open PRs. Turn on 'Allow GitHub Actions to create and approve pull requests'"
+  echo "  in Settings > Actions > General (for an organization repo, the organization's setting must allow it too)."
+fi
+
+secrets="$(gh secret list -R "$repo" 2>/dev/null || true)"
+if grep -qE '^(CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY)\b' <<<"$secrets"; then
+  echo "Claude credential is set"
+else
+  echo "MISSING Claude credential. Either:"
+  echo "  claude setup-token, then: gh secret set CLAUDE_CODE_OAUTH_TOKEN -R $repo   (uses your Claude plan)"
+  echo "  gh secret set ANTHROPIC_API_KEY -R $repo                                  (pay per use)"
 fi

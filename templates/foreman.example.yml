@@ -1,7 +1,7 @@
 # .github/foreman.yml: per-repo settings for foreman. Read from the default branch only.
 
-allowed_authors: [papapitufo]      # foreman ignores issues and comments from anyone else
-notify: [papapitufo]               # who gets @mentioned / review-requested when a PR is ready or stuck
+allowed_authors: [your-github-username]   # foreman ignores issues and comments from anyone else
+notify: [your-github-username]            # who gets @mentioned / review-requested when a PR is ready or stuck
 intake: new                        # new = every new issue from an allowed author; label = only issues labelled "foreman"
 
 base_branch: main                  # where PRs go

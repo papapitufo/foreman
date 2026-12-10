@@ -18,6 +18,10 @@ on:
       round:  { type: string, default: '0' }
       note:   { type: string, default: '' }
 
+env:
+  # If you fork foreman, point this at your fork.
+  FOREMAN_REPO: papapitufo/foreman
+
 jobs:
   route:
     if: inputs.stage == ''
@@ -31,7 +35,17 @@ jobs:
           # Config always comes from the default branch, never from a PR's copy.
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github
-      - uses: papapitufo/foreman/setup@main
+      # Foreman's scripts, at the same commit as this workflow (so a caller pinned to a tag gets that tag's scripts).
+      - name: Fetch foreman
+        env:
+          SHA: ${{ github.job_workflow_sha }}
+        run: |
+          d="$RUNNER_TEMP/foreman"; git init -q "$d"
+          git -C "$d" fetch -q --depth 1 "https://github.com/$FOREMAN_REPO" "${SHA:-main}"
+          git -C "$d" checkout -q FETCH_HEAD
+          echo "foreman $FOREMAN_REPO@$(git -C "$d" rev-parse --short HEAD)"
+          echo "FOREMAN_HOME=$d" >> "$GITHUB_ENV"
+      - run: bash "$FOREMAN_HOME/scripts/setup.sh"
       - run: bash "$FOREMAN_HOME/scripts/route.sh"
 
   stage:
@@ -55,9 +69,30 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: papapitufo/foreman/setup@main
+      # Foreman's scripts, at the same commit as this workflow (so a caller pinned to a tag gets that tag's scripts).
+      - name: Fetch foreman
+        env:
+          SHA: ${{ github.job_workflow_sha }}
+        run: |
+          d="$RUNNER_TEMP/foreman"; git init -q "$d"
+          git -C "$d" fetch -q --depth 1 "https://github.com/$FOREMAN_REPO" "${SHA:-main}"
+          git -C "$d" checkout -q FETCH_HEAD
+          echo "foreman $FOREMAN_REPO@$(git -C "$d" rev-parse --short HEAD)"
+          echo "FOREMAN_HOME=$d" >> "$GITHUB_ENV"
+      - id: setup
+        run: bash "$FOREMAN_HOME/scripts/setup.sh"
+
+      - if: steps.setup.outputs.java != '' && contains(fromJSON('["implement","review","fix"]'), inputs.stage)
+        uses: actions/setup-java@v5
         with:
-          toolchain: ${{ contains(fromJSON('["implement","review","fix"]'), inputs.stage) }}
+          distribution: temurin
+          java-version: ${{ steps.setup.outputs.java }}
+          cache: ${{ steps.setup.outputs.java_cache }}
+
+      - if: steps.setup.outputs.node != '' && contains(fromJSON('["implement","review","fix"]'), inputs.stage)
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ steps.setup.outputs.node }}
 
       - id: prep
         run: bash "$FOREMAN_HOME/scripts/prep.sh"
@@ -68,7 +103,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ env.PACKAGES_TOKEN }}
         with:
+          # Set one of these secrets: a Claude subscription token (claude setup-token) or an API key.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ github.token }}
           # Stages are started by foreman's own dispatch (the github-actions bot). Only this repo's
           # workflows can act as that bot, and route.sh has already checked the human behind it.
