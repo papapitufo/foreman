@@ -19,7 +19,7 @@ on:
       note:   { type: string, default: '' }
 
 env:
-  # If you fork foreman, point this at your fork.
+  # Fallback only, when the job has no id-token permission.
   FOREMAN_REPO: papapitufo/foreman
 
 jobs:
@@ -35,15 +35,25 @@ jobs:
           # Config always comes from the default branch, never from a PR's copy.
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github
-      # Foreman's scripts, at the same commit as this workflow (so a caller pinned to a tag gets that tag's scripts).
+      # Foreman's scripts, from the same repo and commit as this workflow, so a caller pinned to a tag
+      # gets that tag's scripts. The job's OIDC token says which workflow file is running.
       - name: Fetch foreman
-        env:
-          SHA: ${{ github.job_workflow_sha }}
         run: |
+          repo="$FOREMAN_REPO"; sha=main
+          if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            jwt="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=foreman" | jq -r .value)"
+            p="$(cut -d. -f2 <<<"$jwt" | tr '_-' '/+')"; while [ $(( ${#p} % 4 )) -ne 0 ]; do p="$p="; done
+            claims="$(base64 -d <<<"$p")"
+            ref="$(jq -r .job_workflow_ref <<<"$claims")"
+            repo="${ref%%/.github/workflows/*}"; sha="$(jq -r .job_workflow_sha <<<"$claims")"
+          else
+            echo "::warning::no id-token permission, so foreman runs $FOREMAN_REPO@main whatever version you pinned"
+          fi
           d="$RUNNER_TEMP/foreman"; git init -q "$d"
-          git -C "$d" fetch -q --depth 1 "https://github.com/$FOREMAN_REPO" "${SHA:-main}"
+          git -C "$d" fetch -q --depth 1 "https://github.com/$repo" "$sha"
           git -C "$d" checkout -q FETCH_HEAD
-          echo "foreman $FOREMAN_REPO@$(git -C "$d" rev-parse --short HEAD)"
+          echo "foreman $repo@$(git -C "$d" rev-parse --short HEAD) (${ref:-no workflow ref})"
           echo "FOREMAN_HOME=$d" >> "$GITHUB_ENV"
       - run: bash "$FOREMAN_HOME/scripts/setup.sh"
       - run: bash "$FOREMAN_HOME/scripts/route.sh"
@@ -69,15 +79,25 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Foreman's scripts, at the same commit as this workflow (so a caller pinned to a tag gets that tag's scripts).
+      # Foreman's scripts, from the same repo and commit as this workflow, so a caller pinned to a tag
+      # gets that tag's scripts. The job's OIDC token says which workflow file is running.
       - name: Fetch foreman
-        env:
-          SHA: ${{ github.job_workflow_sha }}
         run: |
+          repo="$FOREMAN_REPO"; sha=main
+          if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            jwt="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=foreman" | jq -r .value)"
+            p="$(cut -d. -f2 <<<"$jwt" | tr '_-' '/+')"; while [ $(( ${#p} % 4 )) -ne 0 ]; do p="$p="; done
+            claims="$(base64 -d <<<"$p")"
+            ref="$(jq -r .job_workflow_ref <<<"$claims")"
+            repo="${ref%%/.github/workflows/*}"; sha="$(jq -r .job_workflow_sha <<<"$claims")"
+          else
+            echo "::warning::no id-token permission, so foreman runs $FOREMAN_REPO@main whatever version you pinned"
+          fi
           d="$RUNNER_TEMP/foreman"; git init -q "$d"
-          git -C "$d" fetch -q --depth 1 "https://github.com/$FOREMAN_REPO" "${SHA:-main}"
+          git -C "$d" fetch -q --depth 1 "https://github.com/$repo" "$sha"
           git -C "$d" checkout -q FETCH_HEAD
-          echo "foreman $FOREMAN_REPO@$(git -C "$d" rev-parse --short HEAD)"
+          echo "foreman $repo@$(git -C "$d" rev-parse --short HEAD) (${ref:-no workflow ref})"
           echo "FOREMAN_HOME=$d" >> "$GITHUB_ENV"
       - id: setup
         run: bash "$FOREMAN_HOME/scripts/setup.sh"
