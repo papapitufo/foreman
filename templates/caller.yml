@@ -43,4 +43,8 @@ jobs:
       number: ${{ inputs.number || '' }}
       round: ${{ inputs.round || '0' }}
       note: ${{ inputs.note || '' }}
-    secrets: inherit
+    # Only the secrets foreman uses, not `secrets: inherit`. Keep whichever of the first two you set;
+    # add GPR_TOKEN: ${{ secrets.GPR_TOKEN }} if the build pulls private packages.
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

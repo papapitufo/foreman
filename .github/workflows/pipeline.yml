@@ -17,6 +17,12 @@ on:
       number: { type: string, default: '' }
       round:  { type: string, default: '0' }
       note:   { type: string, default: '' }
+    # Declared so callers can pass only these instead of `secrets: inherit` (which hands over every secret).
+    # Set one of the first two.
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: { required: false }
+      ANTHROPIC_API_KEY:       { required: false }
+      GPR_TOKEN:               { required: false, description: Only for builds that pull private packages }
 
 env:
   # Fallback only, when the job has no id-token permission.
