@@ -79,8 +79,10 @@ release tag like `@v1.0.0` or a commit SHA. `@main` gets every change as soon as
 
 - **It writes code and pushes branches in your repo.** It never pushes to your base branch and only merges when the
   ticket asks and your config allows it, but read its PRs like any other contributor's.
-- **On a public repo, keep `allowed_authors` tight.** Anyone else's issues and comments are ignored. Issue text is
-  still untrusted input to the agent, so only list people you trust.
+- **On a public repo, keep `allowed_authors` tight.** Anyone else's issues and comments are ignored, and so are
+  tickets they wrote even when you label them `foreman` or comment `/foreman`: foreman posts a note and leaves them,
+  so Claude only reads text your allowed authors wrote. Restate a request you want done as your own issue. PR
+  commands (`/foreman`, `/fix`, `/review`) only act on foreman's own PRs, never on a fork's.
 - **Cost:** every stage is a Claude Code session plus an Actions job. Private repos use your Actions minutes;
   builds in `verify` count too.
 
